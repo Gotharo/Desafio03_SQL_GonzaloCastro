@@ -1,0 +1,142 @@
+CREATE TABLE usuarios (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(100) NOT NULL,
+    nombre VARCHAR(50),
+    apellido VARCHAR(50),
+    rol VARCHAR(20)
+);
+
+CREATE TABLE posts (
+    id SERIAL PRIMARY KEY,
+    titulo VARCHAR(200),
+    contenido TEXT,
+    fecha_creacion TIMESTAMP,
+    fecha_actualizacion TIMESTAMP,
+    destacado BOOLEAN,
+    usuario_id BIGINT REFERENCES usuarios(id) 
+);
+
+CREATE TABLE comentarios (
+    id SERIAL PRIMARY KEY,
+    contenido TEXT,
+    fecha_creacion TIMESTAMP,
+    usuario_id BIGINT REFERENCES usuarios(id),
+    post_id BIGINT REFERENCES posts(id)
+);
+
+INSERT INTO usuarios (email, nombre, apellido, rol) VALUES
+('admin@gmail.com','Ana','Admin','administrador'),
+('Luis@hotmail.com','Luis','Pérez','usuario'),
+('Carla@yahoomail.com','Carla','Gómez','usuario'),
+('Pedro@Freemail.com','Pedro','Soto','usuario'),
+('Marta@Hotmail.com','Marta','López','usuario');
+
+INSERT INTO posts (titulo, contenido, fecha_creacion, fecha_actualizacion, destacado, usuario_id) VALUES
+('Bienvenidos','Agradecemos su subcripcion al portal',NOW(),NOW(),true,1),
+('Tenemos grandes noticias','Hemos Logrado llega a loas 100K de seguidores',NOW(),NOW(),false,1),
+('Post Luis','Gracias',NOW(),NOW(),true,2),
+('Post Carla','Enhorabuena lo esperamos por mucho tiempo',NOW(),NOW(),false,3),
+('Post Huérfano','ya era hora, todo era un desastre',NOW(),NOW(),false,NULL);
+
+INSERT INTO comentarios (contenido, fecha_creacion, usuario_id, post_id) VALUES
+('la proxima semana abra sorpresas',NOW(),1,1),
+('Super, esperando con ansias',NOW(),2,1),
+('Bakannn',NOW(),3,1),
+('siempre supimos que llegariamos a los 100K',NOW(),1,2),
+('super, ahora esto se pone bueno!',NOW(),2,2);
+
+SELECT 'usuarios' AS tabla, COUNT(*) FROM usuarios
+UNION ALL
+SELECT 'posts' AS tabla, COUNT(*) FROM posts
+UNION ALL
+SELECT 'comentarios' AS tabla, COUNT(*) FROM comentarios;
+
+-- Requerimiento 02  ==> Cruza los datos de la tabla usuarios y posts, mostrando las siguientes columnas:
+-- nombre y email del usuario junto al título y contenido del post.
+
+SELECT u.nombre, u.email, p.titulo, p.contenido
+FROM usuarios u
+JOIN posts p ON u.id = p.usuario_id;
+
+-- Requerimiento 03  ==> Muestra el id, título y contenido de los posts de los administradores.
+-- a. El administrador puede ser cualquier id.
+
+SELECT p.id, p.titulo, p.contenido
+FROM posts p
+JOIN usuarios u ON p.usuario_id = u.id
+WHERE u.rol = 'administrador';
+
+-- Requerimiento 04  ==> Cuenta la cantidad de posts de cada usuario.
+-- a. La tabla resultante debe mostrar el id e email del usuario junto con la
+-- cantidad de posts de cada usuario.
+
+SELECT u.id, u.email, COUNT(p.id) AS cantidad_posts
+FROM usuarios u
+LEFT JOIN posts p ON u.id = p.usuario_id
+GROUP BY u.id, u.email
+ORDER BY u.id;
+
+-- Requerimiento 05  ==>  Muestra el email del usuario que ha creado más posts.
+-- a. Aquí la tabla resultante tiene un único registro y muestra solo el email.
+
+SELECT u.email
+FROM usuarios u
+JOIN posts p ON u.id = p.usuario_id
+GROUP BY u.email
+ORDER BY COUNT(p.id) DESC
+LIMIT 1;
+
+-- Requerimiento 06  ==> Muestra la fecha del último post de cada usuario.
+
+SELECT u.id, u.email, MAX(p.fecha_creacion) AS ultimo_post
+FROM usuarios u
+JOIN posts p ON u.id = p.usuario_id
+GROUP BY u.id, u.email
+ORDER BY u.id;
+
+-- Requerimiento 07  ==> Muestra el título y contenido del post (artículo) con más comentarios.
+
+SELECT p.titulo, p.contenido
+FROM posts p
+JOIN comentarios c ON p.id = c.post_id
+GROUP BY p.id, p.titulo, p.contenido
+ORDER BY COUNT(c.id) DESC
+LIMIT 1;
+
+-- Requerimiento 08  ==> Muestra en una tabla el título de cada post, el contenido de cada post y el contenido
+-- de cada comentario asociado a los posts mostrados, junto con el email del usuario
+-- que lo escribió.
+
+SELECT 
+    p.titulo, 
+    p.contenido, 
+    c.contenido AS comentario, 
+    u.email AS autor_comentario_email
+FROM posts p
+LEFT JOIN comentarios c ON p.id = c.post_id
+LEFT JOIN usuarios u ON c.usuario_id = u.id
+ORDER BY p.id, c.id;
+
+-- Requerimiento 09  ==> Muestra el contenido del último comentario de cada usuario.
+
+SELECT 
+    u.id, 
+    u.email, 
+    MAX(c.fecha_creacion) AS fecha_ultimo_comentario,
+    (ARRAY_AGG(c.contenido ORDER BY c.fecha_creacion DESC))[1] AS ultimo_comentario
+FROM usuarios u
+JOIN comentarios c ON u.id = c.usuario_id
+GROUP BY u.id, u.email
+ORDER BY u.id;
+
+-- Requerimiento 10  ==> Muestra los emails de los usuarios que no han escrito ningún comentario.
+
+SELECT u.email
+FROM usuarios u
+LEFT JOIN comentarios c ON u.id = c.usuario_id
+GROUP BY u.id, u.email
+HAVING COUNT(c.id) = 0
+ORDER BY u.id;
+
+
+
